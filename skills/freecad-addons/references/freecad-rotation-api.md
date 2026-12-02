@@ -10,7 +10,8 @@ in `references/document-objects.md`.
 The rotation algebra and several of the examples are adapted from Ed Williams
 (edwilliams16),
 [The Rotation API in FreeCAD](https://blog.freecad.org/2023/01/16/the-rotation-api-in-freecad/),
-FreeCAD Blog, January 2023.
+FreeCAD Blog, January 2023. Adapted with the author's explicit permission
+(PR #4 comment, Dec 2, 2026).
 
 ## 1. Placement basics
 
@@ -42,8 +43,9 @@ pl.Base = App.Vector(10, 0, 0)
 box.Placement = pl
 ```
 
-- Assigning a `Placement` does not mark the object as touched; a plain move
-  needs no `doc.recompute()`.
+- Changing `Placement` moves the shape immediately and doesn't re-run the
+  object's own `execute()`, but it does mark the object touched. Recompute if
+  anything depends on it.
 - Read or write the components as `pl.Base` (a `Vector`) and `pl.Rotation`
   (a `Rotation`, or a 4-float quaternion tuple on assignment).
 - A `Placement` also converts to and from a matrix: `pl.toMatrix()`,
@@ -59,7 +61,7 @@ box.Placement = pl
 | `App.Rotation()` | Identity rotation. |
 | `App.Rotation(rot)` | Copy of another rotation. |
 | `App.Rotation(axis, angle)` | Rotation about `axis`, angle in degrees. |
-| `App.Rotation(axis, Radian=angle)` | Same, but the angle is in radians. The keyword is required; a positional angle is always degrees. |
+| `App.Rotation(axis, Radian=angle)` | Same, but the angle is in radians. The keyword is required; a positional angle is always degrees. `Degree=angle` also works as the keyword counterpart. |
 | `App.Rotation(vec_from, vec_to)` | Minimal rotation taking the direction `vec_from` onto `vec_to`. |
 | `App.Rotation(xdir, ydir, zdir, "ZXY")` | Axes with a priority order; full control of all three degrees of freedom. |
 | `App.Rotation(yaw, pitch, roll)` | Intrinsic Z-Y'-X'' rotation, angles in degrees. |
@@ -115,9 +117,11 @@ rot = App.Rotation(
   axes; the string is the priority order.
 - Priority semantics: the first axis in the string is mapped exactly onto its
   vector; the second uses only the component orthogonal to the first; the
-  third vector is ignored entirely and that axis is derived to complete a
-  right-handed triad. With `"ZXY"` above, Z lands on (1, 0, 1), X on the
-  component of (1, 0, 0) orthogonal to it, and Y is computed.
+  third axis is derived to complete a right-handed triad. With `"ZXY"` above,
+  Z lands on (1, 0, 1), X on the component of (1, 0, 0) orthogonal to it, and
+  Y is computed. The third vector is not ignored entirely: if the
+  second-priority vector is zero or parallel to the first, the third vector
+  is used as the fallback hint instead.
 - The string must contain X, Y, and Z exactly once each. A zero vector
   silently demotes that axis's priority with an arbitrary fallback; do not
   rely on it.
@@ -169,7 +173,7 @@ At gimbal lock the pitch is ±90° and yaw/roll are reported by convention
 | `rot.toEulerAngles(seq)` | Euler angles of a named sequence, in degrees. |
 | `rot.multVec(v)` / `rot * v` | Apply the rotation to a vector. |
 | `rot.multiply(other)` / `rot * other` | Compose rotations (`rot * other` applies `other` first). |
-| `rot ** n` | Same axis, angle multiplied by `n`. |
+| `rot ** n` | Same axis, angle multiplied by `n`; integer `n` only (`rot ** 0.5` raises `NotImplementedError`) — use `rot.slerp(other, t)` for fractions. (`pl ** t` accepts floats.) |
 | `rot.inverted()` / `rot.invert()` | New inverse / in-place inverse. |
 | `rot.slerp(other, t)` | Spherical interpolation toward `other`. |
 | `rot.isSame(other, tol)` | Tolerant equality. |
@@ -177,7 +181,9 @@ At gimbal lock the pitch is ±90° and yaw/roll are reported by convention
 
 `==` (and `isSame` without a tolerance) compares quaternion components
 exactly, treating `q` and `-q` as equal because both encode the same rotation.
-Geometry code should use `isSame(other, tol)`.
+Geometry code should use `isSame(other, tol)`. Note that `tol` is not an
+angle: the check is `|q1·q2| >= 1 - tol/2`, so the angular tolerance is about
+`2*sqrt(tol)` radians (`1e-14` means roughly 2e-7 rad).
 
 ## 4. Composing rotations and placements
 
@@ -211,8 +217,9 @@ Rprime.Axis                    # Vector(0, 1, 0)
   `rot * pl` in the world frame.
 - The global placement of a nested object is the product of the container
   placements, outermost first: `global = pl0 * pl1 * ... * plN`. When links
-  are involved, prefer `obj.getGlobalPlacementOf(target, root, subname)`
-  over hand-rolled chains (see `references/freecad-api-map.md`).
+  are involved, prefer `App.GeoFeature.getGlobalPlacementOf(target, root, subname)`
+  (a static method; the result does not depend on any instance) over
+  hand-rolled chains (see `references/freecad-api-map.md`).
 
 ## 5. Rotation about a point
 
@@ -288,6 +295,9 @@ pl1_new = pl0.inverse() * gpl * tail.inverse()
   `rot.Pitch`, and `rot.Roll` are degrees.
 - Mutating `obj.Placement` in place and expecting the object to move — the
   property read is a detached copy; assign back.
+- Assigning `Placement` on an object with the Attach extension — attachment
+  drives `Placement`, so the assignment has no effect; edit
+  `AttachmentOffset` instead.
 - Calling `pl.inverted()` (does not exist) or `rot.inverse()` (does not
   exist); the methods are `Placement.inverse()` and `Rotation.inverted()`.
 - Comparing rotations with `==` or without a tolerance — use
