@@ -131,31 +131,115 @@ Gui.addCommand("MyAddon_DoThing", DoThing())
 | `WhatsThis` | "What's this?" help text. |
 | `CmdType` | Declares what the command changes; see below. |
 
-Some FreeCAD versions also honor `Checkable`, `Exclusive`, or `DropDownMenu` for
-toolbar state. Treat those as optional; do not build core behavior on them.
+Toggle and group commands take extra keys (`Checkable`, `Exclusive`,
+`DropDownMenu`); see below.
 
-### Toggle, grouped, and dropdown commands
+### Toggle commands
 
-Some FreeCAD command implementations support extra resource keys:
+Any `"Checkable"` key makes a command checkable; its boolean value is the
+initial state (`"Checkable": False` is a toggle that starts unchecked). The
+command receives the new state in `Activated(self, checked)`; use it to update
+its own state or the document.
 
-| Key | Use |
-|---|---|
-| `Checkable` | The command has a checked/unchecked state. |
-| `Exclusive` | Only one command in a group may be checked. |
-| `DropDownMenu` | The command renders as a dropdown/group. |
+### Group commands (toolbar drop-downs and submenus)
 
-For grouped/dropdown commands, expose the sub-command names and the default
-index through the command object's `GetCommands()` and `GetDefaultCommand()`
-hooks. Keep the sub-command list stable and register every sub-command before
-the group command.
+`Gui.addCommand()` registers an object as a **group command** when it has a
+`GetCommands()` method. One registered group name renders as a drop-down
+button in a toolbar and as a submenu in a menu, so the same name goes in both
+lists.
 
-A checkable command should accept the checked state in `Activated(self,
-checked=False)` and use it to update its own state or the document. For a radio
-group, only one command should be exclusive/checked.
+```python
+from pathlib import Path
 
-Not every FreeCAD version honors every optional key. Test the target versions
-and declare `freecadmin` accordingly. Do not build core behavior on an
-undocumented key.
+import FreeCAD as App
+import FreeCADGui as Gui
+from PySide.QtCore import QT_TRANSLATE_NOOP
+
+_ICONS = Path(__file__).parents[1] / "resources" / "icons"
+
+
+class AddBox:
+    def GetResources(self):
+        return {
+            "MenuText": QT_TRANSLATE_NOOP("MyAddon_AddBox", "Add box"),
+            "ToolTip": QT_TRANSLATE_NOOP("MyAddon_AddBox", "Adds a box"),
+            "Pixmap": str(_ICONS / "box.svg"),
+        }
+
+    def IsActive(self):
+        return App.activeDocument() is not None
+
+    def Activated(self):
+        ...  # transaction + document change, as in DoThing
+
+
+class AddCylinder:
+    ...  # same shape as AddBox
+
+
+class AddShape:
+    """Group: no Activated(), so FreeCAD runs the chosen child."""
+
+    def GetResources(self):
+        return {
+            "MenuText": QT_TRANSLATE_NOOP("MyAddon_AddShape", "Add shape"),
+            "ToolTip": QT_TRANSLATE_NOOP("MyAddon_AddShape", "Adds a primitive shape"),
+        }
+
+    def GetCommands(self):
+        return ["MyAddon_AddBox", "MyAddon_AddCylinder"]
+
+    def GetDefaultCommand(self):
+        return 0  # zero-based index into GetCommands()
+
+    def IsActive(self):
+        return App.activeDocument() is not None
+
+
+# Children first, then the group.
+Gui.addCommand("MyAddon_AddBox", AddBox())
+Gui.addCommand("MyAddon_AddCylinder", AddCylinder())
+Gui.addCommand("MyAddon_AddShape", AddShape())
+```
+
+```python
+# In the workbench's Initialize(), after importing the commands module:
+self.appendToolbar("My Addon", ["MyAddon_AddShape"])   # drop-down button
+self.appendMenu("My Addon", ["MyAddon_AddShape"])      # "Add shape" submenu
+```
+
+How FreeCAD runs it (`PythonGroupCommand` in `src/Gui/Command.cpp`):
+
+- **Main button click** runs the current default child. Picking a child from
+  the arrow runs it **and** makes it the new default: the button takes that
+  child's icon and tooltip.
+- **`GetDefaultCommand()`** is optional (default `0`). An out-of-range index
+  falls back to `0` for the icon.
+- **Icon:** a `Pixmap` on the group fixes the button icon; without one, the
+  button shows the default child's icon.
+- **`Activated(self, index)` on the group replaces child dispatch.** If the
+  group defines `Activated`, FreeCAD calls it with the chosen index and never
+  runs the child's `Activated`. Omit it unless the group must handle every
+  action itself (for example, children that are only labels for modes).
+- **Enabled state:** the group's `IsActive()` and `CmdType` gate the whole
+  button and submenu. A group with the default `CmdType` is disabled in edit
+  mode even if a child declares `ForEdit`; give the group the widest
+  `CmdType` its children need.
+- **Children are resolved by name** when the toolbar/menu is built. A name
+  that is not registered yields a blank, dead entry; core commands
+  (`Std_New`, `Part_Box`) work as children too.
+
+Group-only resource keys (both **booleans**; any other type raises
+`TypeError` when the action is created):
+
+| Key | Default | Use |
+|---|---|---|
+| `DropDownMenu` | `True` | `False` places the children inline in the toolbar/menu instead of behind one button or submenu. |
+| `Exclusive` | `False` | Radio group: with `Checkable` children, only one may be checked; the default child starts checked. |
+
+A group name works in a workbench manipulator like any command name
+(`{"append": "MyAddon_AddShape", "menuItem": "Std_DlgMacroRecord"}`);
+`menuItem` is always a command name, never a translated caption.
 
 Some command adapters call an initialization hook such as `OnActionInit()`;
 keep it cheap and lazy (no network, no heavy geometry). Do not rely on it for
@@ -691,4 +775,6 @@ Gui.getMainWindow().statusBar().showMessage(
 - Calling `QApplication.processEvents()` to "keep the UI alive".
 - Implementing `dumps`/`loads` or `GetCommands` without registering the
   sub-commands.
+- Defining `Activated` on a group command by accident: it replaces the
+  children's `Activated`, so the drop-down entries stop doing their work.
 - Using a modal dialog when a task panel is the FreeCAD-native interaction.

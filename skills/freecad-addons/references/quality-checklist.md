@@ -517,6 +517,8 @@ as precedent:
 | Saving preferences before validating | Partial/invalid configuration | Validate all, then write all |
 | Display mode not registered/default mismatch | Blank view or wrong mode | `addDisplayMode` for every mode; default in the list |
 | Group/dropdown command without sub-commands | Dead toolbar/menu entry | Register sub-commands and `GetCommands`/`GetDefaultCommand` |
+| `Activated` defined on a group command | Children never run; drop-down does nothing useful | Omit group `Activated` unless it dispatches on `index` itself |
+| Group `CmdType` narrower than a child's | Whole drop-down disabled in edit mode | Give the group the widest `CmdType` its children need |
 | Runtime `PySide2` / `PySide6` imports | Breaks across FreeCAD Qt builds | `from PySide import ...`; `PySide6` only for `QtQml`/`QtQuick`/`QtQuickWidgets`, lazily |
 | QML built at import or in `InitGui` | Main window missing; startup cost | Deferred `QTimer.singleShot(0, ...)` creation |
 | QApplication palette used for QML | Ignores FreeCAD's stylesheet | Palette from a polished reference widget |

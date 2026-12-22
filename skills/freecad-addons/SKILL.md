@@ -13,7 +13,7 @@ description: >-
   core C++ development.
 metadata:
   author: mnesarco
-  version: "1.3"
+  version: "1.5"
   freecad: ">=1.1"
   category: domain
 ---
