@@ -481,6 +481,8 @@ rule. Rank by impact.
 ### Quality and security
 
 - [ ] Tests cover non-trivial logic and migrations.
+- [ ] Importers validate the whole file before changing the document; exporters
+      write global coordinates (`import-export.md`, section 10).
 - [ ] No `eval`/`exec` on untrusted input; AI code execution has consent and a
       transaction.
 - [ ] QML loads only files shipped with the addon; no JavaScript `eval` or
@@ -499,7 +501,7 @@ as precedent:
 
 | Pattern | Why it is rejected | Modern replacement |
 |---|---|---|
-| `Init.py` / `InitGui.py` at the repo root | Legacy layout; global namespace pollution | `freecad/<Mod>/__init__.py` + `init_gui.py` |
+| `Init.py` / `InitGui.py` at the repo root | Legacy layout; global namespace pollution | `freecad/<Mod>/__init__.py` + `init_gui.py`, and `init.py` for file formats |
 | Root `__init__.py` or `freecad/__init__.py` | Breaks the namespace and the FPA layout checks | Remove both |
 | `manifest.ini` | Legacy metadata, superseded by `package.xml`; do not add it to a modern addon | `package.xml` |
 | `setup.py` | Legacy packaging | `pyproject.toml` + standard tools |
@@ -519,6 +521,9 @@ as precedent:
 | Group/dropdown command without sub-commands | Dead toolbar/menu entry | Register sub-commands and `GetCommands`/`GetDefaultCommand` |
 | `Activated` defined on a group command | Children never run; drop-down does nothing useful | Omit group `Activated` unless it dispatches on `index` itself |
 | Group `CmdType` narrower than a child's | Whole drop-down disabled in edit mode | Give the group the widest `CmdType` its children need |
+| Importer/exporter registered in `init_gui.py` | Format missing in `freecadcmd` | Register in the package's `init.py` |
+| `insert` parses while it adds objects | An invalid file leaves a partial import | Parse first; abort the transaction if building fails |
+| Exporter writes `obj.Shape` directly | Objects inside a moved container end up in the wrong place | Global shape through `obj.Parents` |
 | Runtime `PySide2` / `PySide6` imports | Breaks across FreeCAD Qt builds | `from PySide import ...`; `PySide6` only for `QtQml`/`QtQuick`/`QtQuickWidgets`, lazily |
 | QML built at import or in `InitGui` | Main window missing; startup cost | Deferred `QTimer.singleShot(0, ...)` creation |
 | QApplication palette used for QML | Ignores FreeCAD's stylesheet | Palette from a polished reference widget |

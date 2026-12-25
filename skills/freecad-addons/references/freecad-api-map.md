@@ -137,6 +137,21 @@ Special notes:
 `EditMode.Default`, `Transform`, `Cutting`, and `Color` are the standard edit
 modes. Use `Gui.ActiveDocument.resetEdit()` when leaving a task panel.
 
+## Import and export
+
+| API | Use |
+|---|---|
+| `App.addImportType(filter, module)` / `addExportType(filter, module)` | Register a handler module name for `"Name (*.ext)"`. Call in the package's `init.py`. |
+| `App.addTranslatableExportType(description, extensions, module)` | Export type with a translated description; 26.3+. |
+| `App.getImportType(ext)` / `getExportType(ext)` | Handler modules for an extension; without arguments, a dictionary of all. |
+| `App.loadFile(path, docname, module)` | Import through the handler's `insert`. The last two are optional. |
+| `Gui.loadFile(path, module)` | Open through the handler's `open`, including its options dialog. |
+| `App.Base.AbortIOException` | Raise in `importOptions` to cancel silently. |
+
+Handler functions: `open(filename)`, `insert(filename, docname)`,
+`export(objects, filename)`, and the optional `importOptions(filename)` and
+`exportOptions(filename)`. See `references/import-export.md`.
+
 ## GUI, workbenches, commands
 
 | API | Use |

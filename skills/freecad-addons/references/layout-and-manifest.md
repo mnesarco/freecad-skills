@@ -11,6 +11,7 @@ MyAddon/
 ├─ freecad/                       # namespace directory — NO __init__.py
 │  └─ MyAddon/                    # the addon package — stable import name
 │     ├─ __init__.py              # console-safe initializer
+│     ├─ init.py                  # console startup work, e.g. importers/exporters (optional)
 │     ├─ init_gui.py              # GUI entry point (optional only for console-only addons)
 │     ├─ commands/                # command classes and registration
 │     ├─ core/                    # pure logic; keep FreeCAD imports minimal
@@ -52,12 +53,20 @@ Rules:
 - Imported when the addon package is imported. It may be imported in console
   mode (`FreeCADCmd`), so it must not import `FreeCADGui`, `PySide`, or `pivy`,
   and must not create windows, dialogs, or dock widgets.
-- Keep it small: version metadata, pure-Python setup, optional importers or
-  handlers that are safe without a GUI.
-- If the addon must do work at console startup (import/export handlers), put it
-  here and verify with `FreeCADCmd`. Do not reintroduce a top-level `Init.py`.
+- Keep it small: version metadata and pure-Python setup. Without FreeCAD imports
+  here, pure modules of the package can be tested outside FreeCAD.
 - `__version__` is optional. If present, keep it in sync with `pyproject.toml`
   and `package.xml` via the build script; do not maintain three copies by hand.
+
+### `freecad/<ModName>/init.py` (optional)
+
+- Imported by FreeCAD right after the package, at every startup, in GUI and
+  console mode. Use it for console-safe startup work, normally registering
+  importers and exporters (`import-export.md`), and verify it with `FreeCADCmd`.
+- Same limits as `__init__.py`: no `FreeCADGui`, `PySide`, or `pivy`. Do not read
+  `App.GuiUp` here; on 1.1.x it does not exist yet.
+- It is lowercase and inside the package. Do not reintroduce a top-level
+  `Init.py`.
 
 ### `freecad/<ModName>/init_gui.py`
 
@@ -427,7 +436,7 @@ Map legacy files to modern ones:
 
 | Legacy | Modern |
 |---|---|
-| `Init.py` | `freecad/<Mod>/__init__.py` |
+| `Init.py` | `freecad/<Mod>/init.py` for format registration, else `__init__.py` |
 | `InitGui.py` | `freecad/<Mod>/init_gui.py` |
 | `manifest.ini` | `package.xml` |
 | `setup.py` | `pyproject.toml` |
@@ -462,7 +471,8 @@ Migration order:
 
 1. Create `freecad/<Mod>/` and move modules inside, converting imports to
    relative imports.
-2. Rename `Init.py` to `freecad/<Mod>/__init__.py`; strip GUI code.
+2. Rename `Init.py` to `freecad/<Mod>/init.py` and add an `__init__.py`; strip GUI
+   code.
 3. Rename `InitGui.py` to `freecad/<Mod>/init_gui.py`; keep only registration
    and workbench definition at module scope.
 4. Remove root `__init__.py`, `freecad/__init__.py`, `sys.path` manipulation,

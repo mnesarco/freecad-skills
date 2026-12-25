@@ -9,7 +9,7 @@ loads on demand.
 ### `freecad-addons` — FreeCAD 1.1+ addon and macro development
 
 Use when creating, reviewing, refactoring, packaging, or debugging a FreeCAD
-addon: workbenches, commands, preferences, translations, FeaturePython document
+addon: workbenches, commands, file importers/exporters, preferences, translations, FeaturePython document
 objects, extensions, observers, Pivy/Coin3D view providers, and Qt Quick/QML
 interfaces and task panels. Also for single and multi-file macros. Covers the
 modern namespaced layout, `package.xml` metadata, testing, security, Addon Index admission, AI/MCP safety, and release
@@ -22,6 +22,7 @@ quality. Not for FreeCAD core C++ work.
 | `ui-and-commands.md` | Workbench, commands, menus/toolbars, Qt dialogs, logging |
 | `qml-and-qtquick.md` | QML/Qt Quick hosting, bridges, models, theme, task panels, docks, overlays |
 | `preferences-and-widgets.md` | Preference pages, presets, validation, input widgets, progress |
+| `import-export.md` | Importers/exporters: registering a file format, handler functions, options, export coordinates, tests |
 | `resources-i18n.md` | Icons, SVG, translations, Qt tooling |
 | `document-objects.md` | FeaturePython objects, properties, extensions, ViewProviders, migrations |
 | `rotations-and-placements.md` | Rotations and placements: constructors, composition order, rotation about a point, global placement through links |

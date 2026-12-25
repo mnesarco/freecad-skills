@@ -10,7 +10,8 @@ Write a **macro** when the user starts one task, it finishes or shows one
 dialog, and nothing must exist before that. Write an **addon**
 (`layout-and-manifest.md`) when it needs any of these:
 
-- code at FreeCAD startup, a workbench, menus, importers, or preference pages;
+- code at FreeCAD startup, a workbench, menus, preference pages, or a file format
+  in FreeCAD's Open, Import, or Export dialogs (`import-export.md`);
 - several commands, or observers that outlive one dialog;
 - translations or third-party dependencies;
 - parametric objects in documents shared with other people (see section 6).

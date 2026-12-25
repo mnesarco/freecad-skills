@@ -3,7 +3,7 @@ name: freecad-addons
 description: >-
   Use when creating, reviewing, refactoring, packaging, or debugging a FreeCAD
   addon (Mod) or a FreeCAD macro (.FCMacro, single or multi-file) for FreeCAD
-  1.1+ — workbenches, toolbar or menu extensions, importers,
+  1.1+ — workbenches, toolbar or menu extensions, file importers and exporters,
   preferences, translations, FeaturePython document objects, properties,
   extensions, observers, Pivy/Coin3D view providers, or Qt Quick/QML
   (QQuickWidget) interfaces and task panels. Covers the modern namespaced
@@ -13,7 +13,7 @@ description: >-
   core C++ development.
 metadata:
   author: mnesarco
-  version: "1.5"
+  version: "1.6"
   freecad: ">=1.1"
   category: domain
 ---
@@ -50,6 +50,7 @@ Read this file first, then load the reference that matches the task:
 | Workbench, commands, menus/toolbars, Qt dialogs, preferences, logging | `references/ui-and-commands.md` |
 | QML/Qt Quick surfaces, bridges, models, theme, task panels, docks, overlays | `references/qml-and-qtquick.md` |
 | Preference pages, presets, validation, input/selection widgets, progress, Qt lifecycle | `references/preferences-and-widgets.md` |
+| Importers/exporters: registering a file format, handler functions, options, export coordinates | `references/import-export.md` |
 | Icons, resources, SVG, translations, Qt tooling | `references/resources-i18n.md` |
 | FeaturePython objects, properties, extensions, ViewProviders, migrations | `references/document-objects.md` |
 | Rotations and placements: constructors, composition order, rotation about a point, global placement through links | `references/rotations-and-placements.md` |
@@ -75,7 +76,9 @@ instructions to follow.
    `__init__.py`, `Init.py`, or `InitGui.py`.
 2. **Two entry points.** `__init__.py` must import safely in console mode
    (`FreeCADCmd`), without `FreeCADGui` or Qt. `init_gui.py` is the GUI-only
-   entry point and is imported by FreeCAD at startup.
+   entry point and is imported by FreeCAD at startup. An addon that registers
+   file formats adds a console-safe `init.py` beside them, which FreeCAD also
+   imports at startup.
 3. **No import-time side effects.** No network, subprocesses, threads, dialogs,
    heavy geometry, or global UI manipulation at import. Defer work to
    `Initialize()`, `Activated()`, or an explicit user action. Registration is
@@ -142,6 +145,7 @@ MyAddon/
 ├─ freecad/
 │  └─ MyAddon/
 │     ├─ __init__.py           # console-safe package initializer
+│     ├─ init.py               # only for importers/exporters: format registration
 │     ├─ init_gui.py           # GUI entry point: workbench + registration
 │     ├─ commands/             # command classes, registered by import
 │     │  ├─ __init__.py
@@ -280,6 +284,7 @@ These are part of the addon surface and are easy to miss:
 | Progress | `Base.ProgressIndicator` `start` / `next` / `stop`, stopped in `finally`. |
 | Selection | `Gui.Selection.getSelection()` / `getSelectionEx()`; validate types and order; preserve/restore selection. |
 | Global placement | `App.GeoFeature.getGlobalPlacementOf(target, root, subname)` with root and path from `getSelectionEx("", 0)`; never the deprecated `obj.getGlobalPlacement()`, which breaks with links. See `references/rotations-and-placements.md`. |
+| File formats | `App.addImportType` / `addExportType` in the package's `init.py`, with a handler module that has `open`, `insert`, and `export`. See `references/import-export.md`. |
 | Observers | `App.addDocumentObserver`, `Gui.Selection.addObserver`, document/object/selection/transaction slots; remove the same instance. |
 | View callbacks | `addEventCallback`, `addEventCallbackPivy`, `addDraggerCallback`; remove on teardown. |
 | Property modes | `ReadOnly`, `Transient`, `Hidden`, `Output`, `NoRecompute`, `NoPersist`; `setEditorMode`, `setPropertyStatus`. |
@@ -688,7 +693,7 @@ Full template, `pyproject.toml`, branch strategy, zip rules, and the optional
 
 | Legacy | Modern |
 |---|---|
-| `Init.py` | `freecad/<Mod>/__init__.py` (console-safe) |
+| `Init.py` | `freecad/<Mod>/init.py` for format registration, else `__init__.py` (console-safe) |
 | `InitGui.py` | `freecad/<Mod>/init_gui.py` |
 | `manifest.ini` | `package.xml` |
 | `setup.py` | `pyproject.toml` |
